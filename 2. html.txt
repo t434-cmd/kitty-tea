@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>我愛喝搖搖 2026</title>
+    <!-- 引入 React 和 Tailwind -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 設定 Hello Kitty 風格的字體與圖示 -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body { font-family: 'Noto Sans TC', sans-serif; -webkit-tap-highlight-color: transparent; }
+        .kitty-shadow { filter: drop-shadow(0 4px 6px rgba(255, 105, 180, 0.3)); }
+        /* 隱藏滾動條但保持功能 */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        @keyframes bounce-slow {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        .animate-bounce-slow {
+            animation: bounce-slow 2s infinite;
+        }
+    </style>
+</head>
+<body class="bg-pink-50 text-gray-700">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // Gemini API 呼叫函數
+        const callGemini = async (prompt) => {
+            const apiKey = ""; // 系統會自動填入 API Key
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }]
+                    })
+                });
+                const data = await response.json();
+                return data.candidates?.[0]?.content?.parts?.[0]?.text || "哎呀，Kitty 好像去喝下午茶了，請稍後再試！(API 回應異常)";
+            } catch (error) {
+                console.error("Gemini API Error:", error);
+                return "連線有點問題，請檢查網路連線喔！";
+            }
+        };
+
+        // 圖示組件 (SVG)
+        const Icons = {
+            ChevronLeft: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>,
+            ChevronRight: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6"/></svg>,
+            CupSoda: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m19 9-7 7-7-7"/><path d="M22 21h-4"/><path d="M6 21H2"/><path d="m7 5-1-2"/><path d="m11 5-1-2"/><path d="m15 5-1-2"/><path d="M17 21h-6"/><path d="M11 21H7"/><path d="M22 21a2 2 0 0 0 2-2V9H0v10a2 2 0 0 0 2 2h4"/></svg>,
+            DollarSign: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>,
+            X: ({ size=24 }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>,
+            Heart: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>,
+            Sparkles: ({ className, size=24 }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>,
+            BrainCircuit: ({ size=24, className }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/><path d="M17.599 6.5a3 3 0 0 0 .399-1.375"/><path d="M6.003 5.125A3 3 0 0 0 6.401 6.5"/><path d="M3.477 10.896a4 4 0 0 1 .585-.396"/><path d="M19.938 10.5a4 4 0 0 1 .585.396"/><path d="M6 18a4 4 0 0 1-1.937-.5"/><path d="M19.937 17.5A4 4 0 0 1 18 18"/></svg>,
+            KittyBow: ({ className }) => (
+                <svg viewBox="0 0 100 60" className={className} fill="#FF4081">
+                    <path d="M45,30 C45,38.28 51.72,45 60,45 C68.28,45 75,38.28 75,30 C75,21.72 68.28,15 60,15 C51.72,15 45,21.72 45,30 Z" />
+                    <path d="M50,30 C40,10 10,10 10,30 C10,50 40,50 50,30 Z" />
+                    <path d="M70,30 C80,10 110,10 110,30 C110,50 80,50 70,30 Z" />
+                </svg>
+            )
+        };
+
+        const BubbleTeaCalendar = () => {
+            // 初始設定 2026 年
+            const [currentDate, setCurrentDate] = useState(new Date(2026, 0, 1));
+            const [selectedDate, setSelectedDate] = useState(null);
+            const [records, setRecords] = useState({});
+            const [isModalOpen, setIsModalOpen] = useState(false);
+
+            // AI 相關狀態
+            const [isAiModalOpen, setIsAiModalOpen] = useState(false);
+            const [aiLoading, setAiLoading] = useState(false);
+            const [aiResult, setAiResult] = useState("");
+            const [aiType, setAiType] = useState(""); // 'suggest' or 'analyze'
+
+            // 讀取 LocalStorage
+            useEffect(() => {
+                const savedRecords = localStorage.getItem('bubbleTeaRecords2026');
+                if (savedRecords) {
+                    setRecords(JSON.parse(savedRecords));
+                }
+            }, []);
+
+            // 儲存資料
+            const saveRecord = (dateStr, data) => {
+                const newRecords = { ...records, [dateStr]: data };
+                setRecords(newRecords);
+                localStorage.setItem('bubbleTeaRecords2026', JSON.stringify(newRecords));
+                setIsModalOpen(false);
+            };
+
+            // 刪除資料
+            const deleteRecord = (dateStr) => {
+                const newRecords = { ...records };
+                delete newRecords[dateStr];
+                setRecords(newRecords);
+                localStorage.setItem('bubbleTeaRecords2026', JSON.stringify(newRecords));
+                setIsModalOpen(false);
+            };
+
+            const getDaysInMonth = (date) => {
+                const year = date.getFullYear();
+                const month = date.getMonth();
+                const daysInMonth = new Date(year, month + 1, 0).getDate();
+                const firstDay = new Date(year, month, 1).getDay();
+                
+                const days = [];
+                for (let i = 0; i < firstDay; i++) days.push(null);
+                for (let i = 1; i <= daysInMonth; i++) days.push(new Date(year, month, i));
+                return days;
+            };
+
+            const days = getDaysInMonth(currentDate);
+
+            const changeMonth = (offset) => {
+                setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + offset, 1));
+            };
+
+            const totalDrinks = Object.keys(records).length;
+            const totalCost = Object.values(records).reduce((sum, record) => sum + (parseInt(record.price) || 0), 0);
+
+            const formatDateKey = (date) => {
+                return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+            };
+
+            const handleDateClick = (date) => {
+                if (!date) return;
+                setSelectedDate(date);
+                setIsModalOpen(true);
+            };
+
+            // --- AI 功能實作 ---
+
+            const handleAiSuggest = async () => {
+                setAiType('suggest');
+                setIsAiModalOpen(true);
+                setAiLoading(true);
+                setAiResult("");
+
+                const prompt = `
+                你是 Hello Kitty 風格的飲料顧問。請隨機推薦一杯台灣常見的手搖飲料（例如 50嵐、可不可、迷客夏、麻古、五桐號等）。
+                請依照以下格式回答，不要有 Markdown 語法，直接純文字：
+                店名：[店名]
+                品項：[品項]
+                推薦點法：[甜度] [冰塊]
+                
+                Kitty 的悄悄話：[用超可愛、撒嬌的語氣，加上 emoji，給出一個今天非喝不可的理由。例如天氣、心情或者是這杯多好喝]
+                `;
+
+                const result = await callGemini(prompt);
+                setAiResult(result);
+                setAiLoading(false);
+            };
+
+            const handleAiAnalyze = async () => {
+                setAiType('analyze');
+                setIsAiModalOpen(true);
+                setAiLoading(true);
+                setAiResult("");
+
+                const recentRecords = Object.values(records).slice(-20);
+                const recordsStr = recentRecords.length > 0 
+                    ? recentRecords.map(r => `${r.shop}的${r.item}(${r.sugar}, ${r.ice})`).join("、")
+                    : "目前還沒有喝飲料的紀錄";
+
+                const prompt = `
+                你是 Hello Kitty 風格的數據分析師。這是我最近喝的飲料清單：${recordsStr}。
+                
+                請根據這些資料分析我的「搖搖人格」。
+                如果清單是空的，就稱讚我很健康，並鼓勵我偶爾犒賞自己。
+                如果清單有資料，請分析：
+                1. 我是不是螞蟻人（看甜度）？
+                2. 我喜歡喝冰的還是熱的？
+                3. 有沒有特別偏愛哪家店？
+                
+                最後給我一個可愛的稱號（例如：全糖小公主、去冰達人、嚼嚼怪獸）。
+                語氣要非常可愛，多用 Emoji ✨🎀。
+                `;
+
+                const result = await callGemini(prompt);
+                setAiResult(result);
+                setAiLoading(false);
+            };
+
+            return (
+                <div className="min-h-screen pb-24">
+                    {/* Header */}
+                    <header className="bg-white border-b-4 border-pink-200 sticky top-0 z-10 shadow-sm">
+                        <div className="max-w-md mx-auto px-4 py-3">
+                            <div className="flex flex-row items-center justify-between mb-2">
+                                <div className="relative pt-2">
+                                    <Icons.KittyBow className="w-12 h-8 absolute -top-1 -left-2 transform -rotate-12 filter drop-shadow-sm" />
+                                    <h1 className="text-xl font-bold text-pink-500 bg-pink-100 px-3 py-1 rounded-full border-2 border-pink-300 ml-2">
+                                        我愛喝搖搖
+                                    </h1>
+                                </div>
+                                <div className="flex gap-2">
+                                     <button 
+                                        onClick={handleAiAnalyze}
+                                        className="bg-purple-100 hover:bg-purple-200 text-purple-600 px-2 py-1 rounded-xl border-2 border-purple-200 font-bold flex flex-col items-center justify-center transition-colors shadow-sm"
+                                    >
+                                        <Icons.BrainCircuit size={16} />
+                                        <span className="text-[10px]">分析人格</span>
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <div className="flex justify-center">
+                                <div className="flex gap-2 bg-pink-50 p-1.5 rounded-xl border-2 border-pink-200 w-full justify-around">
+                                    <div className="flex flex-col items-center px-2">
+                                        <span className="text-[10px] font-bold text-pink-400">總杯數</span>
+                                        <div className="flex items-center gap-1 text-base font-bold text-pink-600">
+                                            <Icons.CupSoda />
+                                            <span>{totalDrinks}</span>
+                                        </div>
+                                    </div>
+                                    <div className="w-[2px] bg-pink-200"></div>
+                                    <div className="flex flex-col items-center px-2">
+                                        <span className="text-[10px] font-bold text-pink-400">總花費</span>
+                                        <div className="flex items-center gap-1 text-base font-bold text-pink-600">
+                                            <Icons.DollarSign />
+                                            <span>${totalCost}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </header>
+
+                    {/* Main Content */}
+                    <main className="max-w-md mx-auto px-4 py-6">
+                        {/* Month Nav */}
+                        <div className="flex items-center justify-between mb-6 bg-white p-3 rounded-2xl shadow-md border-2 border-pink-100">
+                            <button onClick={() => changeMonth(-1)} className="p-2 hover:bg-pink-100 rounded-full text-pink-500">
+                                <Icons.ChevronLeft />
+                            </button>
+                            <h2 className="text-xl font-bold text-gray-600">
+                                <span className="text-pink-500">{currentDate.getFullYear()}年</span> {currentDate.getMonth() + 1}月
+                            </h2>
+                            <button onClick={() => changeMonth(1)} className="p-2 hover:bg-pink-100 rounded-full text-pink-500">
+                                <Icons.ChevronRight />
+                            </button>
+                        </div>
+
+                        {/* Grid */}
+                        <div className="bg-white rounded-[1.5rem] shadow-lg border-4 border-pink-200 p-3">
+                            <div className="grid grid-cols-7 mb-2">
+                                {['日', '一', '二', '三', '四', '五', '六'].map((day, idx) => (
+                                    <div key={day} className={`text-center text-sm font-bold py-1 ${idx === 0 || idx === 6 ? 'text-pink-500' : 'text-gray-400'}`}>
+                                        {day}
+                                    </div>
+                                ))}
+                            </div>
+
+                            <div className="grid grid-cols-7 gap-1">
+                                {days.map((date, index) => {
+                                    if (!date) return <div key={`empty-${index}`} className="aspect-square"></div>;
+                                    
+                                    const dateStr = formatDateKey(date);
+                                    const record = records[dateStr];
+                                    const isToday = new Date().toDateString() === date.toDateString();
+
+                                    return (
+                                        <div 
+                                            key={dateStr}
+                                            onClick={() => handleDateClick(date)}
+                                            className={`
+                                                aspect-square rounded-xl border-2 p-0.5 cursor-pointer relative overflow-hidden transition-all active:scale-95
+                                                ${record ? 'bg-pink-50 border-pink-300' : 'bg-white border-gray-100'}
+                                                ${isToday ? 'ring-2 ring-pink-400 ring-offset-1' : ''}
+                                            `}
+                                        >
+                                            <span className={`text-xs font-bold ml-1 block ${record ? 'text-pink-600' : 'text-gray-300'}`}>
+                                                {date.getDate()}
+                                            </span>
+                                            
+                                            {record ? (
+                                                <div className="flex flex-col items-center justify-center h-full -mt-3 text-center">
+                                                    <div className="text-[10px] leading-tight font-bold text-gray-600 truncate w-full px-0.5">{record.shop}</div>
+                                                    <div className="text-[8px] leading-tight text-pink-400 truncate w-full px-0.5">{record.item}</div>
+                                                    <Icons.KittyBow className="absolute -top-1 -right-1 w-4 h-3 opacity-80" />
+                                                </div>
+                                            ) : (
+                                                <div className="absolute inset-0 flex items-center justify-center opacity-0 hover:opacity-100">
+                                                    <div className="text-pink-200"><Icons.Heart /></div>
+                                                </div>
+                                            )}
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    </main>
+
+                    {/* Floating Suggest Button */}
+                    <button 
+                        onClick={handleAiSuggest}
+                        className="fixed bottom-6 right-6 bg-gradient-to-r from-pink-400 to-rose-400 text-white p-3 rounded-full shadow-lg shadow-pink-300 hover:scale-110 transition-transform z-20 flex items-center gap-2 font-bold animate-bounce-slow border-2 border-white"
+                    >
+                        <Icons.Sparkles className="animate-spin" style={{animationDuration: '3s'}} />
+                        <span className="text-sm">幫我選</span>
+                    </button>
+
+                    {/* Modal */}
+                    {isModalOpen && selectedDate && (
+                        <EntryModal 
+                            date={selectedDate} 
+                            existingData={records[formatDateKey(selectedDate)]}
+                            onSave={(data) => saveRecord(formatDateKey(selectedDate), data)}
+                            onClose={() => setIsModalOpen(false)}
+                            onDelete={() => deleteRecord(formatDateKey(selectedDate))}
+                            Icons={Icons}
+                        />
+                    )}
+
+                    {/* AI Result Modal */}
+                    {isAiModalOpen && (
+                        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+                            <div className="bg-white w-full max-w-sm rounded-[1.5rem] shadow-2xl overflow-hidden border-4 border-pink-200 flex flex-col max-h-[80vh]">
+                                <div className={`p-3 flex items-center justify-between border-b-2 ${aiType === 'suggest' ? 'bg-pink-100 border-pink-200' : 'bg-purple-100 border-purple-200'}`}>
+                                    <div className="flex items-center gap-2">
+                                        {aiType === 'suggest' ? <Icons.Sparkles className="text-pink-500" /> : <Icons.BrainCircuit className="text-purple-500" />}
+                                        <h3 className={`font-bold ${aiType === 'suggest' ? 'text-pink-600' : 'text-purple-600'}`}>
+                                            {aiType === 'suggest' ? 'Kitty 靈感特調' : '搖搖人格分析'}
+                                        </h3>
+                                    </div>
+                                    <button onClick={() => setIsAiModalOpen(false)} className="text-gray-400 p-1"><Icons.X /></button>
+                                </div>
+                                
+                                <div className="p-6 flex-1 overflow-y-auto flex flex-col items-center justify-center">
+                                    {aiLoading ? (
+                                        <div className="text-center space-y-3">
+                                            <div className="animate-spin rounded-full h-10 w-10 border-4 border-pink-200 border-t-pink-500 mx-auto"></div>
+                                            <p className="text-pink-400 font-bold text-sm animate-pulse">
+                                                {aiType === 'suggest' ? '正在翻閱美味飲料目錄...' : '正在計算卡路里與幸福指數...'}
+                                            </p>
+                                        </div>
+                                    ) : (
+                                        <div className="w-full space-y-4">
+                                            <div className="bg-pink-50 p-4 rounded-xl border-2 border-pink-100 text-gray-700 whitespace-pre-wrap leading-relaxed font-medium text-sm">
+                                                {aiResult}
+                                            </div>
+                                            <button 
+                                                onClick={() => setIsAiModalOpen(false)}
+                                                className="w-full bg-pink-400 text-white py-2 rounded-xl font-bold shadow-md"
+                                            >
+                                                收到！❤️
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const EntryModal = ({ date, existingData, onSave, onClose, onDelete, Icons }) => {
+            const [formData, setFormData] = useState({
+                shop: '', item: '', price: '', ice: '去冰', sugar: '一分糖'
+            });
+
+            useEffect(() => {
+                if (existingData) setFormData(existingData);
+                else setFormData({ shop: '', item: '', price: '', ice: '去冰', sugar: '一分糖' });
+            }, [existingData]);
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                onSave(formData);
+            };
+
+            const iceOptions = ['微冰', '去冰', '常溫', '溫'];
+            const sugarOptions = ['微糖', '一分糖', '無糖', '無法'];
+
+            return (
+                <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+                    <div className="bg-white w-full max-w-sm rounded-[1.5rem] shadow-2xl overflow-hidden border-4 border-pink-200 animate-[bounce_0.5s_ease-out]">
+                        <div className="bg-pink-100 p-3 flex items-center justify-between border-b-2 border-pink-200">
+                            <div className="flex items-center gap-2">
+                                <Icons.KittyBow className="w-8 h-5" />
+                                <h3 className="font-bold text-pink-600">
+                                    {date.getMonth() + 1}/{date.getDate()} 飲料日記
+                                </h3>
+                            </div>
+                            <button onClick={onClose} className="text-pink-400 p-1"><Icons.X /></button>
+                        </div>
+
+                        <form onSubmit={handleSubmit} className="p-4 space-y-4">
+                            <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label className="text-xs font-bold text-pink-400 ml-1">店名</label>
+                                    <input required type="text" className="w-full bg-pink-50 border-2 border-pink-100 rounded-lg px-2 py-1.5 text-sm"
+                                        value={formData.shop} onChange={e => setFormData({...formData, shop: e.target.value})} placeholder="50嵐" />
+                                </div>
+                                <div>
+                                    <label className="text-xs font-bold text-pink-400 ml-1">品項</label>
+                                    <input required type="text" className="w-full bg-pink-50 border-2 border-pink-100 rounded-lg px-2 py-1.5 text-sm"
+                                        value={formData.item} onChange={e => setFormData({...formData, item: e.target.value})} placeholder="紅茶" />
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="text-xs font-bold text-pink-400 ml-1">冰塊</label>
+                                <div className="grid grid-cols-4 gap-1">
+                                    {iceOptions.map(opt => (
+                                        <label key={opt} className={`cursor-pointer text-xs text-center py-1.5 rounded-lg border-2 ${formData.ice === opt ? 'bg-blue-50 border-blue-300 text-blue-600 font-bold' : 'border-gray-100 text-gray-400'}`}>
+                                            <input type="radio" name="ice" value={opt} checked={formData.ice === opt} onChange={e => setFormData({...formData, ice: e.target.value})} className="hidden" />
+                                            {opt}
+                                        </label>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="text-xs font-bold text-pink-400 ml-1">甜度</label>
+                                <div className="grid grid-cols-4 gap-1">
+                                    {sugarOptions.map(opt => (
+                                        <label key={opt} className={`cursor-pointer text-xs text-center py-1.5 rounded-lg border-2 ${formData.sugar === opt ? 'bg-pink-50 border-pink-300 text-pink-600 font-bold' : 'border-gray-100 text-gray-400'}`}>
+                                            <input type="radio" name="sugar" value={opt} checked={formData.sugar === opt} onChange={e => setFormData({...formData, sugar: e.target.value})} className="hidden" />
+                                            {opt}
+                                        </label>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="text-xs font-bold text-pink-400 ml-1">價格</label>
+                                <input required type="number" min="0" className="w-full bg-pink-50 border-2 border-pink-100 rounded-lg px-3 py-1.5 font-bold text-gray-700"
+                                    value={formData.price} onChange={e => setFormData({...formData, price: e.target.value})} placeholder="$" />
+                            </div>
+
+                            <div className="flex gap-2 pt-2">
+                                {existingData && (
+                                    <button type="button" onClick={onDelete} className="flex-1 bg-gray-100 text-gray-400 py-2 rounded-lg text-sm font-bold">刪除</button>
+                                )}
+                                <button type="submit" className="flex-[2] bg-pink-400 text-white py-2 rounded-lg text-sm font-bold shadow-md shadow-pink-200">
+                                    {existingData ? '更新' : '加入'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<BubbleTeaCalendar />);
+    </script>
+</body>
+</html>
